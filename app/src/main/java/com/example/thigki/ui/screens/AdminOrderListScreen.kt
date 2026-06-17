@@ -30,6 +30,7 @@ private val STATUS_TABS = listOf(
     "all"       to "Tất cả",
     "pending"   to "Chờ xử lý",
     "confirmed" to "Đã xác nhận",
+    "shipping"  to "Đang giao",
     "done"      to "Hoàn thành",
     "cancelled" to "Đã huỷ",
 )
@@ -38,6 +39,7 @@ private val STATUS_TABS = listOf(
 private val STATUS_ACTIONS = listOf(
     "pending"   to "⏳ Chờ xác nhận",
     "confirmed" to "✅ Xác nhận đơn",
+    "shipping"  to "🚚 Đang giao hàng",
     "done"      to "🎉 Hoàn thành",
     "cancelled" to "❌ Huỷ đơn",
 )
@@ -46,6 +48,7 @@ private val STATUS_ACTIONS = listOf(
 private fun adminStatusColor(status: String): Color = when (status) {
     "pending"   -> Color(0xFFFF9800)
     "confirmed" -> Color(0xFF2196F3)
+    "shipping"  -> Color(0xFF9C27B0) // Màu tím cho giao hàng
     "done"      -> Color(0xFF4CAF50)
     "cancelled" -> Color(0xFFF44336)
     else        -> Color.Gray
@@ -54,6 +57,7 @@ private fun adminStatusColor(status: String): Color = when (status) {
 private fun adminStatusLabel(status: String): String = when (status) {
     "pending"   -> "⏳ Chờ xử lý"
     "confirmed" -> "✅ Đã xác nhận"
+    "shipping"  -> "🚚 Đang giao"
     "done"      -> "🎉 Hoàn thành"
     "cancelled" -> "❌ Đã huỷ"
     else        -> status
@@ -148,7 +152,7 @@ fun AdminOrderListScreen(
                     AdminOrderCard(
                         order = order,
                         onStatusChange = { newStatus ->
-                            orderViewModel.updateOrderStatus(order.id, newStatus)
+                            orderViewModel.updateOrderStatus(order.id, newStatus, order.userId, order.totalAmount)
                         }
                     )
                 }

@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.thigki.ui.theme.UserPrimary
 import com.example.thigki.ui.viewmodel.AuthViewModel
 import com.example.thigki.ui.viewmodel.CartViewModel
+import com.example.thigki.ui.viewmodel.CouponViewModel
 import com.example.thigki.ui.viewmodel.OrderViewModel
 import java.text.DecimalFormat
 
@@ -36,12 +38,18 @@ fun CheckoutScreen(
     cartViewModel: CartViewModel,
     orderViewModel: OrderViewModel,
     authViewModel: AuthViewModel,
+    couponViewModel: CouponViewModel,
     onSuccess: (orderId: String) -> Unit,
     onBack: () -> Unit,
 ) {
     val cartItems by cartViewModel.cartItems.collectAsStateWithLifecycle()
+    val subtotal by cartViewModel.subtotal.collectAsStateWithLifecycle()
+    val discountAmount by cartViewModel.discountAmount.collectAsStateWithLifecycle()
     val totalAmount by cartViewModel.totalAmount.collectAsStateWithLifecycle()
+    val appliedCoupon by cartViewModel.appliedCoupon.collectAsStateWithLifecycle()
+
     val currentUser by authViewModel.currentUser.collectAsStateWithLifecycle()
+    val userProfile by authViewModel.userProfile.collectAsStateWithLifecycle()
     val isLoading by orderViewModel.isLoading.collectAsStateWithLifecycle()
     val uiMessage by orderViewModel.uiMessage.collectAsStateWithLifecycle()
 
@@ -53,6 +61,15 @@ fun CheckoutScreen(
     var address by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var selectedPayment by remember { mutableStateOf("COD") }
+
+    // Prefill from profile
+    LaunchedEffect(userProfile) {
+        if (userProfile != null) {
+            if (recipientName.isEmpty()) recipientName = userProfile!!.name
+            if (phone.isEmpty()) phone = userProfile!!.phone
+            if (address.isEmpty()) address = userProfile!!.address
+        }
+    }
 
     // Validation flags
     var nameError by remember { mutableStateOf(false) }
@@ -106,6 +123,37 @@ fun CheckoutScreen(
 
             // ── Thông tin người nhận ──
             SectionTitle("📍 Thông tin giao hàng")
+            
+            // Địa chỉ đã lưu (Sổ địa chỉ)
+            userProfile?.savedAddresses?.forEach { saved ->
+                AddressSelectionCard(
+                    title = "🏠 Địa chỉ đã lưu",
+                    name = saved.name,
+                    phone = saved.phone,
+                    address = saved.address,
+                    onClick = {
+                        recipientName = saved.name
+                        phone = saved.phone
+                        address = saved.address
+                    }
+                )
+            }
+
+            // Địa chỉ gần đây (từ đơn hàng trước)
+            if (userProfile != null && userProfile!!.address.isNotEmpty() && userProfile!!.savedAddresses.none { it.address == userProfile!!.address }) {
+                AddressSelectionCard(
+                    title = "🕒 Địa chỉ gần đây",
+                    name = userProfile!!.name,
+                    phone = userProfile!!.phone,
+                    address = userProfile!!.address,
+                    onClick = {
+                        recipientName = userProfile!!.name
+                        phone = userProfile!!.phone
+                        address = userProfile!!.address
+                    }
+                )
+            }
+
             OutlinedTextField(
                 value = recipientName,
                 onValueChange = { recipientName = it; nameError = false },
@@ -177,6 +225,12 @@ fun CheckoutScreen(
                             )
                         }
                     }
+                    if (discountAmount > 0) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Giảm giá (${appliedCoupon?.code})", fontSize = 14.sp, color = Color.Red)
+                            Text("-${formatter.format(discountAmount)}đ", fontSize = 14.sp, color = Color.Red)
+                        }
+                    }
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Tổng cộng", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
@@ -205,13 +259,34 @@ fun CheckoutScreen(
                             userId = uid,
                             userEmail = email,
                             cartItems = cartItems,
+                            totalAmount = totalAmount,
+                            discountAmount = discountAmount,
+                            couponCode = appliedCoupon?.code ?: "",
                             paymentMethod = selectedPayment,
                             recipientName = recipientName.trim(),
                             phone = phone.trim(),
                             address = address.trim(),
                             note = note.trim(),
                             onSuccess = { orderId ->
+                                // Đánh dấu mã đã sử dụng nếu có áp dụng
+                                if (appliedCoupon != null) {
+                                    val userId = currentUser?.uid ?: ""
+                                    val userCoupon = couponViewModel.findUserCoupon(userId, appliedCoupon!!.code)
+                                    if (userCoupon != null) {
+                                        couponViewModel.useUserCoupon(userCoupon.id)
+                                    }
+                                }
+
+                                // Tự động cập nhật thông tin cá nhân
+                                val updatedProfile = (userProfile ?: com.example.thigki.data.UserProfile(uid = uid)).copy(
+                                    name = recipientName.trim(),
+                                    phone = phone.trim(),
+                                    address = address.trim()
+                                )
+                                authViewModel.updateProfile(updatedProfile)
+                                
                                 cartViewModel.clearCart()
+                                cartViewModel.applyCoupon(null) // Clear coupon after use
                                 onSuccess(orderId)
                             }
                         )
@@ -243,6 +318,33 @@ fun CheckoutScreen(
 @Composable
 private fun SectionTitle(text: String) {
     Text(text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+}
+
+@Composable
+private fun AddressSelectionCard(
+    title: String,
+    name: String,
+    phone: String,
+    address: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        color = UserPrimary.copy(alpha = 0.05f),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, UserPrimary.copy(alpha = 0.2f)),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        onClick = onClick
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.LocationOn, contentDescription = null, tint = UserPrimary)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.Bold, color = UserPrimary, fontSize = 14.sp)
+                Text("$name | $phone", fontSize = 12.sp)
+                Text(address, fontSize = 12.sp, maxLines = 1)
+            }
+        }
+    }
 }
 
 @Composable

@@ -8,12 +8,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.ShoppingCartCheckout
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,18 +28,28 @@ import coil.compose.AsyncImage
 import com.example.thigki.data.CartItem
 import com.example.thigki.ui.theme.UserPrimary
 import com.example.thigki.ui.viewmodel.CartViewModel
+import com.example.thigki.ui.viewmodel.CouponViewModel
+import kotlinx.coroutines.launch
 import java.text.DecimalFormat
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CartScreen(
     cartViewModel: CartViewModel,
+    couponViewModel: CouponViewModel,
     onCheckout: () -> Unit,
     onBack: () -> Unit,
 ) {
     val cartItems by cartViewModel.cartItems.collectAsStateWithLifecycle()
+    val subtotal by cartViewModel.subtotal.collectAsStateWithLifecycle()
+    val discountAmount by cartViewModel.discountAmount.collectAsStateWithLifecycle()
     val totalAmount by cartViewModel.totalAmount.collectAsStateWithLifecycle()
+    val appliedCoupon by cartViewModel.appliedCoupon.collectAsStateWithLifecycle()
+
     val formatter = DecimalFormat("#,###")
+    val scope = rememberCoroutineScope()
+    var couponCode by remember { mutableStateOf("") }
+    var couponError by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
         topBar = {
@@ -117,8 +127,131 @@ fun CartScreen(
                         onRemove = { cartViewModel.removeFromCart(item.product) },
                     )
                 }
+                // TÍNH năng cho phép hiện mã giảm giá
+                item {
+                    Spacer(Modifier.height(8.dp))
+                    Text("Mã giảm giá", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Spacer(Modifier.height(8.dp))
+                    
+                    if (appliedCoupon == null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                value = couponCode,
+                                onValueChange = { 
+                                    couponCode = it
+                                    couponError = null
+                                },
+                                placeholder = { Text("Nhập mã (VD: GIAM10)") },
+                                modifier = Modifier.weight(1f),
+                                isError = couponError != null,
+                                singleLine = true
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Button(
+                                onClick = {
+                                    scope.launch {
+                                        val userId = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: ""
+                                        // Kiểm tra xem user có sở hữu mã này không
+                                        val userCoupon = couponViewModel.findUserCoupon(userId, couponCode)
+                                        
+                                        if (userCoupon != null) {
+                                            if (subtotal >= userCoupon.minOrderValue) {
+                                                // Áp dụng UserCoupon thay vì Coupon chung
+                                                // Để đơn giản, ta convert sang Coupon object
+                                                val coupon = com.example.thigki.data.Coupon(
+                                                    id = userCoupon.couponId,
+                                                    code = userCoupon.code,
+                                                    description = userCoupon.description,
+                                                    discountValue = userCoupon.discountValue,
+                                                    isPercentage = userCoupon.isPercentage,
+                                                    minOrderValue = userCoupon.minOrderValue
+                                                )
+                                                cartViewModel.applyCoupon(coupon)
+                                                couponCode = ""
+                                            } else {
+                                                couponError = "không thể áp dụng, chưa đủ điều kiện"
+                                            }
+                                        } else {
+                                            // Thử tìm mã chung (nếu cho phép dùng mã chung)
+                                            val globalCoupon = couponViewModel.findCoupon(couponCode)
+                                            if (globalCoupon != null && globalCoupon.pointCost == 0) {
+                                                if (subtotal >= globalCoupon.minOrderValue) {
+                                                    cartViewModel.applyCoupon(globalCoupon)
+                                                    couponCode = ""
+                                                } else {
+                                                    couponError = "không thể áp dụng, chưa đủ điều kiện"
+                                                }
+                                            } else {
+                                                couponError = "Mã không hợp lệ hoặc bạn chưa sở hữu"
+                                            }
+                                        }
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = UserPrimary)
+                            ) {
+                                Text("Áp dụng")
+                            }
+                        }
+                        if (couponError != null) {
+                            Text(couponError!!, color = Color.Red, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                        }
+                    } else {
+                        Surface(
+                            color = UserPrimary.copy(alpha = 0.1f),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.ConfirmationNumber, contentDescription = null, tint = UserPrimary)
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("Mã đã áp dụng: ${appliedCoupon!!.code}", fontWeight = FontWeight.Bold)
+                                    Text(appliedCoupon!!.description, fontSize = 12.sp)
+                                }
+                                TextButton(onClick = { cartViewModel.applyCoupon(null) }) {
+                                    Text("Gỡ", color = Color.Red)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    Spacer(Modifier.height(16.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFFF9F9F9), RoundedCornerShape(12.dp))
+                            .padding(16.dp)
+                    ) {
+                        SummaryRow("Tạm tính", formatter.format(subtotal) + "đ")
+                        if (discountAmount > 0) {
+                            SummaryRow("Giảm giá", "-" + formatter.format(discountAmount) + "đ", color = Color.Red)
+                        }
+                        HorizontalDivider(Modifier.padding(vertical = 12.dp))
+                        SummaryRow("Tổng cộng", formatter.format(totalAmount) + "đ", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    }
+                    Spacer(Modifier.height(24.dp))
+                }
             }
         }
+    }
+}
+
+@Composable
+fun SummaryRow(
+    label: String,
+    value: String,
+    color: Color = Color.Black,
+    fontWeight: FontWeight = FontWeight.Normal,
+    fontSize: androidx.compose.ui.unit.TextUnit = 14.sp
+) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = Color.Gray, fontSize = fontSize)
+        Text(value, color = color, fontWeight = fontWeight, fontSize = fontSize)
     }
 }
 

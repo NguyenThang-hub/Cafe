@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.*
@@ -139,7 +140,7 @@ fun AdminProductListScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "${formatter.format(p.gia)} VNĐ",
+                                    text = "${formatter.format(p.gia)}VNĐ",
                                     color = Color(0xFFC62828),
                                     fontWeight = FontWeight.Black,
                                     fontSize = 16.sp
@@ -168,6 +169,8 @@ fun UserProductListScreen(
     cartCount: Int,
     onAddToCart: (Product) -> Unit,
     onCartClick: () -> Unit,
+    onProductClick: (String) -> Unit,
+    onQuizClick: () -> Unit,
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -220,25 +223,51 @@ fun UserProductListScreen(
                 CircularProgressIndicator(color = UserPrimary)
             }
         } else {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.padding(padding)
-            ) {
-                items(products, key = { it.id }) { p ->
-                    UserProductItem(p, onAddToCart = { onAddToCart(p) })
+            Column(Modifier.padding(padding).fillMaxSize()) {
+                // Quiz Banner
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3E0)),
+                    onClick = onQuizClick
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Star, contentDescription = null, tint = Color(0xFFFFA000), modifier = Modifier.size(32.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text("Chưa biết chọn vị nào?", fontWeight = FontWeight.Bold, color = Color(0xFFE65100))
+                            Text("Làm bài trắc nghiệm 1 phút để tìm vị cà phê hợp gu!", fontSize = 12.sp, color = Color.DarkGray)
+                        }
+                    }
+                }
+
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    items(products, key = { it.id }) { p ->
+                        UserProductItem(p, onAddToCart = { onAddToCart(p) }, onClick = { onProductClick(p.id) })
+                    }
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun UserProductItem(p: Product, onAddToCart: () -> Unit) {
+fun UserProductItem(p: Product, onAddToCart: () -> Unit, onClick: () -> Unit) {
     val formatter = DecimalFormat("#,###")
     Card(
+        onClick = onClick,
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White)

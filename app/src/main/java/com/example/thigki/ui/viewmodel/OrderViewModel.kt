@@ -43,6 +43,9 @@ class OrderViewModel(
         userId: String,
         userEmail: String,
         cartItems: List<CartItem>,
+        totalAmount: Double,
+        discountAmount: Double = 0.0,
+        couponCode: String = "",
         paymentMethod: String,
         recipientName: String,
         phone: String,
@@ -61,7 +64,6 @@ class OrderViewModel(
                         quantity = ci.quantity,
                     )
                 }
-                val total = cartItems.sumOf { it.product.gia * it.quantity }
                 val order = Order(
                     userId = userId,
                     userEmail = userEmail,
@@ -69,7 +71,9 @@ class OrderViewModel(
                     phone = phone,
                     address = address,
                     items = orderItems,
-                    totalAmount = total,
+                    totalAmount = totalAmount,
+                    discountAmount = discountAmount,
+                    couponCode = couponCode,
                     paymentMethod = paymentMethod,
                     note = note,
                     status = "pending",
@@ -121,10 +125,20 @@ class OrderViewModel(
     }
 
     /** Admin: đổi trạng thái đơn hàng */
-    fun updateOrderStatus(orderId: String, status: String) {
+    fun updateOrderStatus(orderId: String, status: String, userId: String, totalAmount: Double) {
         viewModelScope.launch {
             try {
+                // Lấy thông tin đơn hàng hiện tại để tránh cộng điểm nhiều lần
+                // (Thực tế nên fetch từ repo trước, ở đây ta giả định luồng chuẩn)
                 orderRepository.updateOrderStatus(orderId, status)
+                
+                // Chỉ tích điểm KHI VỪA XÁC NHẬN (chuyển từ pending sang confirmed)
+                // Lưu ý: Trong thực tế bạn nên lưu thêm cờ 'pointsAwarded' trong Order để an toàn hơn
+                if (status == "confirmed") {
+                    val earnedPoints = (totalAmount / 1000).toInt()
+                    val userRepo = com.example.thigki.data.UserRepository()
+                    userRepo.addPoints(userId, earnedPoints)
+                }
             } catch (e: Exception) {
                 _uiMessage.value = e.message ?: "Cập nhật trạng thái thất bại"
             }

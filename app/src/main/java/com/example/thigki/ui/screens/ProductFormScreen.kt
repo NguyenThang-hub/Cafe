@@ -56,6 +56,18 @@ fun ProductFormScreen(
 
     val msg by productViewModel.uiMessage.collectAsStateWithLifecycle()
 
+    var mucDoRang by rememberSaveable(initial.id) { mutableStateOf(if (initial.mucDoRang.isEmpty()) "Medium" else initial.mucDoRang) }
+    var doiTuongPha by rememberSaveable(initial.id) { mutableStateOf(if (initial.doiTuongPha.isEmpty()) "Pha phin" else initial.doiTuongPha) }
+    var huongVi by rememberSaveable(initial.id) { mutableStateOf(if (initial.huongVi.isEmpty()) "Đậm đắng" else initial.huongVi) }
+
+    val listMucDoRang = listOf("Light", "Medium", "Dark")
+    val listDoiTuongPha = listOf("Pha phin", "Espresso", "Pour Over")
+    val listHuongVi = listOf("Chua thanh", "Đậm đắng", "Ngọt dịu")
+
+    var expandedMucDoRang by remember { mutableStateOf(false) }
+    var expandedDoiTuongPha by remember { mutableStateOf(false) }
+    var expandedHuongVi by remember { mutableStateOf(false) }
+
     Scaffold(
         modifier = modifier.fillMaxSize().background(BackgroundGrey),
         topBar = {
@@ -144,11 +156,104 @@ fun ProductFormScreen(
             OutlinedTextField(
                 value = loai,
                 onValueChange = { loai = it },
-                label = { Text("Phân loại") },
+                label = { Text("Trạng thái / Nhãn (vd: Mới, Bán chạy)") },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = AdminPrimary, focusedLabelColor = AdminPrimary)
             )
+
+            // Dropdown: Mức độ rang
+            ExposedDropdownMenuBox(
+                expanded = expandedMucDoRang,
+                onExpandedChange = { expandedMucDoRang = !expandedMucDoRang }
+            ) {
+                OutlinedTextField(
+                    readOnly = true,
+                    value = mucDoRang,
+                    onValueChange = { },
+                    label = { Text("Mức độ rang") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedMucDoRang) },
+                    modifier = Modifier.fillMaxWidth().menuAnchor(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = AdminPrimary, focusedLabelColor = AdminPrimary)
+                )
+                ExposedDropdownMenu(
+                    expanded = expandedMucDoRang,
+                    onDismissRequest = { expandedMucDoRang = false }
+                ) {
+                    listMucDoRang.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option) },
+                            onClick = {
+                                mucDoRang = option
+                                expandedMucDoRang = false
+                            }
+                        )
+                    }
+                }
+            }
+
+            // Dropdown: Đối tượng pha
+            ExposedDropdownMenuBox(
+                expanded = expandedDoiTuongPha,
+                onExpandedChange = { expandedDoiTuongPha = !expandedDoiTuongPha }
+            ) {
+                OutlinedTextField(
+                    readOnly = true,
+                    value = doiTuongPha,
+                    onValueChange = { },
+                    label = { Text("Thích hợp để pha") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedDoiTuongPha) },
+                    modifier = Modifier.fillMaxWidth().menuAnchor(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = AdminPrimary, focusedLabelColor = AdminPrimary)
+                )
+                ExposedDropdownMenu(
+                    expanded = expandedDoiTuongPha,
+                    onDismissRequest = { expandedDoiTuongPha = false }
+                ) {
+                    listDoiTuongPha.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option) },
+                            onClick = {
+                                doiTuongPha = option
+                                expandedDoiTuongPha = false
+                            }
+                        )
+                    }
+                }
+            }
+
+            // Dropdown: Hương vị
+            ExposedDropdownMenuBox(
+                expanded = expandedHuongVi,
+                onExpandedChange = { expandedHuongVi = !expandedHuongVi }
+            ) {
+                OutlinedTextField(
+                    readOnly = true,
+                    value = huongVi,
+                    onValueChange = { },
+                    label = { Text("Hương vị chính") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedHuongVi) },
+                    modifier = Modifier.fillMaxWidth().menuAnchor(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = AdminPrimary, focusedLabelColor = AdminPrimary)
+                )
+                ExposedDropdownMenu(
+                    expanded = expandedHuongVi,
+                    onDismissRequest = { expandedHuongVi = false }
+                ) {
+                    listHuongVi.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option) },
+                            onClick = {
+                                huongVi = option
+                                expandedHuongVi = false
+                            }
+                        )
+                    }
+                }
+            }
 
             OutlinedTextField(
                 value = giaStr,
@@ -168,7 +273,10 @@ fun ProductFormScreen(
                     val p = initial.copy(
                         tenSanPham = ten.trim(),
                         loaiSanPham = loai.trim(),
-                        gia = gia
+                        gia = gia,
+                        mucDoRang = mucDoRang,
+                        doiTuongPha = doiTuongPha,
+                        huongVi = huongVi
                     )
                     productViewModel.saveProduct(context, p, pickedUri, onSuccess = onBack)
                 },

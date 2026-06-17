@@ -1,5 +1,4 @@
 package com.example.thigki
-
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -24,6 +23,7 @@ import com.example.thigki.ui.screens.SignUpScreen
 import com.example.thigki.ui.theme.ThiGKITheme
 import com.example.thigki.ui.viewmodel.AuthViewModel
 import com.example.thigki.ui.viewmodel.CartViewModel
+import com.example.thigki.ui.viewmodel.CouponViewModel
 import com.example.thigki.ui.viewmodel.OrderViewModel
 import com.example.thigki.ui.viewmodel.ProductViewModel
 
@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
                     val productViewModel: ProductViewModel = viewModel()
                     val cartViewModel: CartViewModel = viewModel()
                     val orderViewModel: OrderViewModel = viewModel()
+                    val couponViewModel: CouponViewModel = viewModel()
 
                     val user by authViewModel.currentUser.collectAsStateWithLifecycle()
                     val role by authViewModel.role.collectAsStateWithLifecycle()
@@ -89,6 +90,7 @@ class MainActivity : ComponentActivity() {
                                 productViewModel = productViewModel,
                                 authViewModel = authViewModel,
                                 orderViewModel = orderViewModel,
+                                couponViewModel = couponViewModel,
                             )
                         }
 
@@ -99,6 +101,7 @@ class MainActivity : ComponentActivity() {
                                 authViewModel = authViewModel,
                                 cartViewModel = cartViewModel,
                                 orderViewModel = orderViewModel,
+                                couponViewModel = couponViewModel,
                             )
                         }
                     }

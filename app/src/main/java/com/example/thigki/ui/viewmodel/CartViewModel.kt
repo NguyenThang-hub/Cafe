@@ -3,11 +3,13 @@ package com.example.thigki.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.thigki.data.CartItem
+import com.example.thigki.data.Coupon
 import com.example.thigki.data.Product
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -20,15 +22,34 @@ class CartViewModel : ViewModel() {
     private val _cartItems = MutableStateFlow<List<CartItem>>(emptyList())
     val cartItems: StateFlow<List<CartItem>> = _cartItems.asStateFlow()
 
-    /** Tổng tiền, tự động tính lại khi giỏ hàng thay đổi */
-    val totalAmount: StateFlow<Double> = _cartItems
+    private val _appliedCoupon = MutableStateFlow<Coupon?>(null)
+    val appliedCoupon: StateFlow<Coupon?> = _appliedCoupon.asStateFlow()
+
+    /** Tổng tiền chưa giảm giá */
+    val subtotal: StateFlow<Double> = _cartItems
         .map { items -> items.sumOf { it.product.gia * it.quantity } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0.0)
+
+    /** Số tiền được giảm */
+    val discountAmount: StateFlow<Double> = combine(subtotal, _appliedCoupon) { sub, coupon ->
+        if (coupon == null || sub < coupon.minOrderValue) 0.0
+        else if (coupon.isPercentage) sub * (coupon.discountValue / 100.0)
+        else coupon.discountValue
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0.0)
+
+    /** Tổng tiền cuối cùng sau khi giảm giá */
+    val totalAmount: StateFlow<Double> = combine(subtotal, discountAmount) { sub, disc ->
+        (sub - disc).coerceAtLeast(0.0)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0.0)
 
     /** Tổng số lượng sản phẩm trong giỏ (dùng cho badge icon) */
     val cartCount: StateFlow<Int> = _cartItems
         .map { items -> items.sumOf { it.quantity } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    fun applyCoupon(coupon: Coupon?) {
+        _appliedCoupon.value = coupon
+    }
 
     /** Thêm 1 sản phẩm vào giỏ. Nếu đã có thì tăng số lượng thêm 1. */
     fun addToCart(product: Product) {

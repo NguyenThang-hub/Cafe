@@ -26,6 +26,8 @@ data class Order(
     val address: String = "",
     val items: List<OrderItem> = emptyList(),
     val totalAmount: Double = 0.0,
+    val discountAmount: Double = 0.0,
+    val couponCode: String = "",
     val paymentMethod: String = "COD",
     val status: String = "pending",
     val note: String = "",
@@ -48,6 +50,8 @@ fun Order.toFirestoreMap(): Map<String, Any?> = mapOf(
         )
     },
     "totalAmount" to totalAmount,
+    "discountAmount" to discountAmount,
+    "couponCode" to couponCode,
     "paymentMethod" to paymentMethod,
     "status" to status,
     "note" to note,
@@ -77,6 +81,8 @@ fun DocumentSnapshot.toOrder(): Order? {
         items = items,
         totalAmount = getDouble("totalAmount")
             ?: getLong("totalAmount")?.toDouble() ?: 0.0,
+        discountAmount = getDouble("discountAmount") ?: 0.0,
+        couponCode = getString("couponCode") ?: "",
         paymentMethod = getString("paymentMethod") ?: "COD",
         status = getString("status") ?: "pending",
         note = getString("note") ?: "",

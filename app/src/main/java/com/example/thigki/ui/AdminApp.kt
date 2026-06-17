@@ -3,8 +3,10 @@ package com.example.thigki.ui
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Inventory
 import androidx.compose.material.icons.filled.Receipt
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,8 +28,10 @@ import com.example.thigki.ui.screens.AdminProductListScreen
 import com.example.thigki.ui.screens.ProductFormScreen
 import com.example.thigki.ui.theme.AdminPrimary
 import com.example.thigki.ui.viewmodel.AuthViewModel
+import com.example.thigki.ui.viewmodel.CouponViewModel
 import com.example.thigki.ui.viewmodel.OrderViewModel
 import com.example.thigki.ui.viewmodel.ProductViewModel
+import com.example.thigki.ui.screens.*
 
 private data class AdminNavItem(
     val route: String,
@@ -36,8 +40,10 @@ private data class AdminNavItem(
 )
 
 private val adminNavItems = listOf(
+    AdminNavItem("admin_dashboard", "Tổng quan", Icons.Default.Dashboard),
     AdminNavItem("admin_list", "Sản phẩm", Icons.Default.Inventory),
     AdminNavItem("admin_orders", "Đơn hàng", Icons.Default.Receipt),
+    AdminNavItem("admin_coupons", "Giảm giá", Icons.Default.Star),
 )
 
 @Composable
@@ -45,14 +51,15 @@ fun AdminProductNavHost(
     productViewModel: ProductViewModel,
     authViewModel: AuthViewModel,
     orderViewModel: OrderViewModel,
+    couponViewModel: CouponViewModel,
 ) {
     val navController = rememberNavController()
     val products by productViewModel.products.collectAsStateWithLifecycle()
     val navBackStack by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStack?.destination?.route
 
-    // Chỉ hiện BottomBar ở 2 màn hình chính của admin
-    val showBottomBar = currentRoute in listOf("admin_list", "admin_orders")
+    // Chỉ hiện BottomBar ở các màn hình chính của admin
+    val showBottomBar = currentRoute in listOf("admin_dashboard", "admin_list", "admin_orders", "admin_coupons")
 
     Scaffold(
         bottomBar = {
@@ -67,7 +74,7 @@ fun AdminProductNavHost(
                             onClick = {
                                 if (currentRoute != item.route) {
                                     navController.navigate(item.route) {
-                                        popUpTo("admin_list") { saveState = true }
+                                        popUpTo("admin_dashboard") { saveState = true }
                                         launchSingleTop = true
                                         restoreState = true
                                     }
@@ -94,9 +101,17 @@ fun AdminProductNavHost(
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = "admin_list",
+            startDestination = "admin_dashboard",
             modifier = Modifier.padding(innerPadding)
         ) {
+            // ── Bảng điều khiển ──
+            composable("admin_dashboard") {
+                AdminDashboardScreen(
+                    orderViewModel = orderViewModel,
+                    productViewModel = productViewModel
+                )
+            }
+
             // ── Danh sách sản phẩm ──
             composable("admin_list") {
                 AdminProductListScreen(
@@ -130,6 +145,14 @@ fun AdminProductNavHost(
             composable("admin_orders") {
                 AdminOrderListScreen(
                     orderViewModel = orderViewModel,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+
+            // ── Quản lý mã giảm giá ──
+            composable("admin_coupons") {
+                CouponManagementScreen(
+                    couponViewModel = couponViewModel,
                     onBack = { navController.popBackStack() },
                 )
             }
